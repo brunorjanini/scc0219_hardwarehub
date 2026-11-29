@@ -50,13 +50,24 @@ export default function Builder() {
   const catalog = usePagedList(listProducts, CATALOG_FILTERS, reloadKey);
   // "Abrir no montador" (My Account) sends a saved build in the navigation
   // state; it replaces the build in progress
-  const [openedBuild] = useState(() => location.state?.openBuild ?? null);
+  const [openedBuild, setOpenedBuild] = useState(() => location.state?.openBuild ?? null);
   const [selection, setSelection] = useState(() =>
     openedBuild ? cleanSelection(openedBuild.parts) : loadSelection(),
   );
   const [openSlot, setOpenSlot] = useState(null);
   const [withAssembly, setWithAssembly] = useState(false);
   const [adding, setAdding] = useState({ busy: false, feedback: NO_FEEDBACK });
+
+  // A build can also arrive while this page is open (the WebMCP assistant sends
+  // one with router.navigate). Apply it the same way as when the page opens
+  const incomingBuild = location.state?.openBuild ?? null;
+  const [appliedBuild, setAppliedBuild] = useState(openedBuild);
+  if (incomingBuild && incomingBuild !== appliedBuild) {
+    setAppliedBuild(incomingBuild);
+    setOpenedBuild(incomingBuild);
+    setSelection(cleanSelection(incomingBuild.parts));
+    setAdding({ busy: false, feedback: NO_FEEDBACK });
+  }
 
   const ready = !catalog.loading && !catalog.error;
   const byId = useMemo(() => Object.fromEntries(catalog.data.map((p) => [String(p.id), p])), [catalog.data]);

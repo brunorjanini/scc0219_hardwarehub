@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DATA_CHANGED_EVENT } from "../utils/dataChanged";
 
 // Loads a list with `fetcher(filters)` and reloads when the filters
 // change, or when `reloadKey` changes (admin lists bump it after editing
@@ -10,7 +11,17 @@ import { useEffect, useState } from "react";
 export function usePagedList(fetcher, filters, reloadKey = 0) {
   // Filters are compared by value, so callers may pass a new object each render
   const filtersKey = JSON.stringify(filters ?? {});
-  const key = `${filtersKey}#${reloadKey}`;
+
+  // Bumped when store data changes outside this page (the WebMCP assistant
+  // edits products), so the list on screen reloads instead of going stale
+  const [externalChanges, setExternalChanges] = useState(0);
+  useEffect(() => {
+    const onChange = () => setExternalChanges((count) => count + 1);
+    window.addEventListener(DATA_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChange);
+  }, []);
+
+  const key = `${filtersKey}#${reloadKey}.${externalChanges}`;
   const [state, setState] = useState({ key: null, data: [], items: 0, pages: 0, error: "" });
 
   useEffect(() => {

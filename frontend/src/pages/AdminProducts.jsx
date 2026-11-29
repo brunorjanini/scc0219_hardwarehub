@@ -54,6 +54,15 @@ function StockEditor({ product, onSaved, onError }) {
   const [saving, setSaving] = useState(false);
   const changed = value.trim() !== saved;
 
+  // The stock can change outside this row (the WebMCP assistant edits it) and
+  // the list reloads. Follow the new value without remounting, so focus stays
+  const [seenStock, setSeenStock] = useState(product.stock);
+  if (product.stock !== seenStock) {
+    setSeenStock(product.stock);
+    setSaved(String(product.stock));
+    setValue(String(product.stock));
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (saving || !changed) return;

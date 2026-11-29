@@ -1,0 +1,282 @@
+/* Visible mode of the WebMCP assistant: cursor, highlight, caption and panel.
+   Colors come from the site's variables so it looks like part of the store. */
+
+/* Layer for the cursor, ring and caption. It never blocks clicks, except
+   on the caption's "Parar" button. */
+.wmcp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.wmcp-ring {
+  position: fixed;
+  border-radius: var(--raio-campo);
+  outline: 3px solid var(--azul);
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+  opacity: 0;
+  transition:
+    left 0.35s ease,
+    top 0.35s ease,
+    width 0.35s ease,
+    height 0.35s ease,
+    opacity 0.2s ease;
+}
+
+.wmcp-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  margin: -2px 0 0 -2px;
+  opacity: 0;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 0.2s ease;
+}
+
+.wmcp-cursor svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--azul);
+  stroke: white;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.wmcp-overlay.is-pointing .wmcp-ring,
+.wmcp-overlay.is-pointing .wmcp-cursor {
+  opacity: 1;
+}
+
+/* Click feedback: the arrow presses down */
+.wmcp-cursor.is-clicking svg {
+  transform: scale(0.8);
+  transition: transform 0.12s ease;
+}
+
+.wmcp-caption {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(36rem, calc(100vw - 2rem));
+  padding: 0.6rem 0.9rem;
+  border-radius: 999px;
+  background: var(--escuro);
+  color: white;
+  font-size: 0.95rem;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+
+.wmcp-caption[hidden] {
+  display: none;
+}
+
+.wmcp-caption-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--ciano);
+  animation: wmcp-pulse 1.2s ease-in-out infinite;
+}
+
+.wmcp-caption button {
+  flex: none;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: white;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.wmcp-caption button:hover,
+.wmcp-caption button:focus-visible {
+  background: var(--vermelho);
+  border-color: var(--vermelho);
+}
+
+/* ---- Panel with the activity log ---- */
+
+.wmcp-panel {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 90; /* under the confirmation dialog (100) */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.wmcp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: white;
+  color: var(--escuro);
+  font: inherit;
+  font-size: 0.85rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+
+.wmcp-pill svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--azul);
+}
+
+.wmcp-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--verde);
+}
+
+.wmcp-spin {
+  animation: wmcp-rotate 1s linear infinite;
+}
+
+.wmcp-panel-body {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-campo);
+  background: white;
+  color: var(--escuro);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+
+.wmcp-panel-body h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.wmcp-panel-body p {
+  margin: 0;
+  color: var(--cinza-texto);
+  font-size: 0.85rem;
+}
+
+.wmcp-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.wmcp-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.wmcp-log li {
+  display: grid;
+  grid-template-columns: 1.1rem 1fr auto;
+  column-gap: 0.5rem;
+  align-items: start;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--raio-botao);
+  background: var(--cinza-claro);
+  font-size: 0.85rem;
+}
+
+.wmcp-log li svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.wmcp-log li[data-status="ok"] svg {
+  color: var(--verde);
+}
+
+.wmcp-log li[data-status="error"] svg,
+.wmcp-log li[data-status="stopped"] svg {
+  color: var(--vermelho);
+}
+
+.wmcp-log small {
+  display: block;
+  color: var(--cinza-texto);
+  overflow-wrap: anywhere;
+}
+
+.wmcp-log time {
+  color: var(--cinza-texto);
+  font-size: 0.75rem;
+}
+
+.wmcp-log-empty {
+  display: block !important;
+  color: var(--cinza-texto);
+}
+
+.wmcp-panel-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.wmcp-panel-actions button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-botao);
+  background: white;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.wmcp-panel-actions .is-danger {
+  border-color: var(--vermelho);
+  color: var(--vermelho);
+}
+
+@keyframes wmcp-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes wmcp-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Less motion when the system asks for it */
+@media (prefers-reduced-motion: reduce) {
+  .wmcp-ring,
+  .wmcp-cursor,
+  .wmcp-cursor svg {
+    transition: none;
+  }
+
+  .wmcp-caption-dot,
+  .wmcp-spin {
+    animation: none;
+  }
+}

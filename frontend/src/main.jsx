@@ -14,6 +14,10 @@ import { RouterProvider } from "react-router/dom";
 // Route table (pages, layouts and guards)
 import { routes } from "./routes.jsx";
 
+// Lets in-browser AI agents use the store (WebMCP). Its code is only downloaded
+// by browsers that support the API; the others ignore it
+import WebMCP from "./webmcp/LazyWebMCP.jsx";
+
 // Route configuration (uses the browser History API)
 const router = createBrowserRouter(routes);
 
@@ -21,6 +25,7 @@ const router = createBrowserRouter(routes);
 createRoot(document.getElementById("root")).render(
   <AuthProvider>
     <CartProvider>
+      <WebMCP router={router} />
       <RouterProvider router={router} />
     </CartProvider>
   </AuthProvider>,
