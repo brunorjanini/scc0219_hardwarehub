@@ -253,7 +253,6 @@ Para restaurar os dados iniciais, rode `npm run seed` novamente em `backend/`.
 ## 7. Problemas
 
 - Sem autenticação no servidor e com **senhas em texto puro**, conforme combinado com o professor (ver `backend/README.md`). Em produção seria necessário usar hash de senha e tokens.
-- O WebMCP é experimental e só funciona em navegadores que o suportam (ex.: Chrome com a flag `enable-webmcp-testing`).
 - A análise de compatibilidade é baseada em regras (não usa um modelo de IA externo).
 - Os testes manuais contra o backend real ainda precisam ser registrados na seção 5.
 
