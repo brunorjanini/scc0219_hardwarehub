@@ -31,6 +31,8 @@ const AdminProducts = lazyPage(() => import("./pages/AdminProducts.jsx"));
 const AdminProductForm = lazyPage(() => import("./pages/AdminProductForm.jsx"));
 const AdminUsers = lazyPage(() => import("./pages/AdminUsers.jsx"));
 const AdminUserForm = lazyPage(() => import("./pages/AdminUserForm.jsx"));
+const AdminCoupons = lazyPage(() => import("./pages/AdminCoupons.jsx"));
+const AdminCouponForm = lazyPage(() => import("./pages/AdminCouponForm.jsx"));
 
 const title = (text) => ({ title: text });
 
@@ -94,6 +96,9 @@ export const routes = [
         element: <AdminUserForm key="admin-edit" type="admin" />,
         handle: title("Editar administrador"),
       },
+      { path: "coupons", element: <AdminCoupons />, handle: title("Cupons") },
+      { path: "coupons/new", element: <AdminCouponForm />, handle: title("Novo cupom") },
+      { path: "coupons/:id", element: <AdminCouponForm />, handle: title("Editar cupom") },
       // Unknown admin address
       { path: "*", element: <NotFound admin />, handle: title("Página não encontrada") },
     ],

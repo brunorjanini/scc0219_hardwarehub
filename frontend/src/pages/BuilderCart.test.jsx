@@ -23,6 +23,7 @@ vi.mock("../api/orders", async (importOriginal) => ({
   getOrder: vi.fn(),
 }));
 vi.mock("../api/users", async (importOriginal) => ({ ...(await importOriginal()), getUser: vi.fn() }));
+vi.mock("../api/checkout", () => ({ submitCheckout: vi.fn() }));
 
 const byName = (name) => seed.products.find((p) => p.name === name);
 const ASSEMBLY = byName("Montagem de PC");

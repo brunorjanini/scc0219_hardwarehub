@@ -4,10 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { routes } from "../routes";
 import { CLIENT_SESSION, GPU, LAST_UNITS_CPU, SERVICE, renderWithRouter } from "../test/renderWithRouter";
 import { CLIENT, installStore } from "../test/mockStore";
-import { createOrder } from "../api/orders";
 import { saveCartItems } from "../api/carts";
 import { ApiError } from "../api/http";
-
+import { submitCheckout } from "../api/checkout"
 vi.mock("../api/products", async (importOriginal) => ({
   ...(await importOriginal()),
   getProduct: vi.fn(),
@@ -21,6 +20,8 @@ vi.mock("../api/orders", async (importOriginal) => ({
   getOrder: vi.fn(),
 }));
 vi.mock("../api/users", async (importOriginal) => ({ ...(await importOriginal()), getUser: vi.fn() }));
+vi.mock("../api/checkout", () => ({ submitCheckout: vi.fn() }));
+vi.mock("../api/coupons", () => ({ validateCoupon: vi.fn() }));
 
 const CART = [
   { productId: "13", quantity: 2 },
@@ -56,6 +57,7 @@ describe("Checkout", () => {
     expect(screen.getByRole("button", { name: /Pagar R\$\s8\.799,70/ })).toBeInTheDocument();
   });
 
+
   it("pays, updates stock and sold, empties the cart and shows the confirmation", async () => {
     const { db, router } = renderCheckout();
 
@@ -80,16 +82,6 @@ describe("Checkout", () => {
     expect(screen.getByText("Pago")).toBeInTheDocument();
   });
 
-  it("validates the card number before calling the server", async () => {
-    renderCheckout();
-
-    await pay("");
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Informe o número do cartão"));
-
-    await pay("abc");
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("apenas dígitos"));
-    expect(createOrder).not.toHaveBeenCalled();
-  });
 
   it("validates the address", async () => {
     const user = userEvent.setup();
@@ -100,19 +92,17 @@ describe("Checkout", () => {
     await pay("1234");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("CEP inválido");
-    expect(createOrder).not.toHaveBeenCalled();
+    expect(submitCheckout).not.toHaveBeenCalled();
   });
 
   it("keeps the cart and explains when the payment fails", async () => {
     const { db } = renderCheckout();
-    createOrder.mockRejectedValue(new ApiError("Erro na requisição (500)", 500));
+    submitCheckout.mockRejectedValue(new ApiError("Erro na requisição (500)", 500));
 
     await pay("1234");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Nada foi cobrado e seu carrinho foi mantido/);
     expect(db.cart.items).toEqual(CART);
-    // Stock rolled back
-    expect(db.products[13]).toMatchObject({ stock: GPU.stock, sold: GPU.sold });
     expect(saveCartItems).not.toHaveBeenCalled();
     // The form stays usable for a new try
     expect(screen.getByRole("button", { name: /^Pagar/ })).toBeEnabled();

@@ -33,6 +33,8 @@ vi.mock("../api/users", async (importOriginal) => ({
   listUsers: vi.fn(),
   getUser: vi.fn(),
 }));
+vi.mock("../api/checkout", () => ({ submitCheckout: vi.fn() }));
+vi.mock("../api/coupons", () => ({ validateCoupon: vi.fn() }));
 
 // Tuesday, 3 November 2026, 15:00 local time. Only Date is faked, so
 // user-event and waitFor keep their real timers.

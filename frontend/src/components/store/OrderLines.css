@@ -36,3 +36,14 @@
   font-size: 1.05rem;
   font-weight: 700;
 }
+
+.order-lines-tag {
+  font-size: 0.75rem;
+  color: rgb(21, 128, 61);
+  font-weight: 600;
+}
+
+.order-lines tfoot .order-lines-extra th, .order-lines tfoot .order-lines-extra td {
+  font-size: 0.9rem;
+  font-weight: 500;
+}

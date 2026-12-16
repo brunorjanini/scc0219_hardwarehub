@@ -3,16 +3,18 @@
 // make the mocked functions read and write this fake database.
 import { getProduct, listProducts, updateProduct } from "../api/products";
 import { createCart, getCartByUser, saveCartItems } from "../api/carts";
-import { createOrder, getOrder, listOrdersByUser } from "../api/orders";
+import {  getOrder, listOrdersByUser } from "../api/orders";
 import { findUsersByEmail, getUser, updateUser } from "../api/users";
 import { ApiError } from "../api/http";
 import { vi } from "vitest";
+import { submitCheckout } from "../api/checkout";
+import { validateCoupon } from "../api/coupons";
 
 const notFound = () => new ApiError("Erro na requisição (404)", 404);
 
 // Copies the given data and wires every mocked API function to it.
 // Returns the live database so tests can inspect the final state.
-export function installStore({ products = [], cartItems = null, users = [], orders = [] } = {}) {
+export function installStore({ products = [], cartItems = null, users = [], orders = [], coupons = [] } = {}) {
   const db = {
     products: Object.fromEntries(products.map((p) => [String(p.id), { ...p }])),
     cart: cartItems ? { id: "c1", userId: "1", items: cartItems.map((i) => ({ ...i })) } : null,
@@ -41,11 +43,13 @@ export function installStore({ products = [], cartItems = null, users = [], orde
     return { ...db.cart };
   });
 
-  createOrder.mockReset().mockImplementation(async (order) => {
+  /*
+   * createOrder.mockReset().mockImplementation(async (order) => {
     const id = `o${Object.keys(db.orders).length + 1}`;
     db.orders[id] = { ...order, id };
     return { ...db.orders[id] };
   });
+  */
   getOrder.mockReset().mockImplementation(async (id) => {
     const order = db.orders[String(id)];
     if (!order) throw notFound();
@@ -74,7 +78,93 @@ export function installStore({ products = [], cartItems = null, users = [], orde
       .map((o) => ({ ...o })),
   );
 
-  return db;
+  db.coupons = Object.fromEntries(
+    coupons.map((c) => [
+      c.code,
+      { minSubtotal: 0, maxUses: null, used: 0, active: true, productIds: [], categories: [], ...c },
+    ]),
+  );
+  const money = (n) => Math.round(n * 100) / 100;
+  const eligible = (c, p) =>
+    (!c.productIds.length && !c.categories.length) ||
+    c.productIds.includes(String(p.id)) ||
+    c.categories.includes(p.category);
+  const sum = (lines) => money(lines.reduce((s, l) => s + l.product.price * l.quantity, 0));
+  const linesOf = (items) =>
+    items.map(({ productId, quantity }) => {
+      const product = db.products[String(productId)];
+      if (!product) throw new ApiError(`Produto ${productId} não encontrado`, 404);
+      return { product, quantity };
+    });
+    const problemOf = (c, lines) => {
+      if (!c || !c.active) return "Cupom inválido";
+      if (c.expiresAt && new Date(c.expiresAt) < new Date()) return "Cupom expirado";
+      if (c.maxUses != null && c.used >= c.maxUses) return "Cupom esgotado";
+      const base = sum(lines.filter((l) => eligible(c, l.product)));
+      if (base === 0) return "Este cupom não vale para os itens do carrinho";
+      if (base < c.minSubtotal) return "Pedido mínimo não atingido";
+      return "";
+    };
+    const discountOf = (c, lines) => {
+      const base = sum(lines.filter((l) => eligible(c, l.product)));
+      return money(Math.min(c.type === "percent" ? base * (c.value / 100) : c.value, base));
+    };
+
+    wire(validateCoupon, async (code, items) => {
+      const lines = linesOf(items);
+      const c = db.coupons[String(code).trim().toUpperCase()];
+      const problem = problemOf(c, lines);
+      if (problem) throw new ApiError(problem, 400);
+      return {
+        code: c.code,
+        type: c.type,
+        subtotal: sum(lines),
+        discount: discountOf(c, lines),
+        eligibleProductIds: lines.filter((l) => eligible(c, l.product)).map((l) => String(l.product.id)),
+      };
+    });
+
+    wire(submitCheckout, async ({ userId, items, address, cardNumber, couponCode }) => {
+      const lines = linesOf(items);
+      for (const { product, quantity } of lines) {
+        if (product.type !== "service" && product.stock < quantity) {
+          throw new ApiError(`Estoque insuficiente para "${product.name}"`, 409);
+        }
+      }
+      let coupon = null;
+      if (couponCode) {
+        coupon = db.coupons[String(couponCode).trim().toUpperCase()];
+        const problem = problemOf(coupon, lines);
+        if (problem) throw new ApiError(problem, 400);
+      }
+      const subtotal = sum(lines);
+      const discount = coupon ? discountOf(coupon, lines) : 0;
+      if (coupon) coupon.used += 1;
+
+      for (const { product, quantity } of lines) {
+        product.sold = (product.sold ?? 0) + quantity;
+        if (product.type !== "service") product.stock -= quantity;
+      }
+      const id = `o${Object.keys(db.orders).length + 1}`;
+      db.orders[id] = {
+        id,
+        userId: String(userId),
+        items: lines.map(({ product, quantity }) => ({
+          productId: String(product.id), name: product.name, price: product.price, quantity,
+        })),
+        subtotal,
+        discount,
+        couponCode: coupon?.code,
+        total: money(subtotal - discount),
+        date: new Date().toISOString(),
+        cardLast4: String(cardNumber).replace(/\D/g, "").slice(-4),
+        address,
+        status: "Pago",
+      };
+      if (db.cart) db.cart = { ...db.cart, items: [] };
+      return { ...db.orders[id] };
+    });
+    return db;
 }
 
 function wire(fn, implementation) {

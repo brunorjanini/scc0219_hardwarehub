@@ -8,7 +8,8 @@
     "dev": "node --watch src/server.js",
     "seed": "node src/seed.js",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=18"

@@ -61,6 +61,7 @@ export default function AdminLayout() {
             <NavLink to="/admin/products">Produtos e serviços</NavLink>
             <NavLink to="/admin/clients">Clientes</NavLink>
             <NavLink to="/admin/admins">Administradores</NavLink>
+            <NavLink to="/admin/coupons">Cupons</NavLink>
           </nav>
 
           {/* Logged-in administrator, link to the store and logout */}

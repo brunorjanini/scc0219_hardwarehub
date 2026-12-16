@@ -432,5 +432,10 @@
   ],
   "carts": [],
   "orders": [],
-  "builds": []
+  "builds": [],
+  "coupons": [
+    { "id": "c1", "code": "BEMVINDO10", "type": "percent", "value": 10 },
+    { "id": "c2", "code": "GPU15", "type": "percent", "value": 15, "categories": ["gpu"], "minSubtotal": 1000, "maxUses": 50 },
+    { "id": "c3", "code": "ANTIGO", "type": "fixed", "value": 30, "expiresAt": "2025-01-01T23:59:59.000Z" }
+  ]
 }

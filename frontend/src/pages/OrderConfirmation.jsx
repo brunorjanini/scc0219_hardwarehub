@@ -90,7 +90,13 @@ export default function OrderConfirmation() {
       <div className="order-details">
         <section aria-labelledby="order-items-title" className="order-box">
           <h2 id="order-items-title">Itens</h2>
-          <OrderLines lines={order.items} total={order.total} />
+          <OrderLines
+            lines={order.items}
+            total={order.total}
+            subtotal={order.subtotal}
+            discount={order.discount}
+            couponCode={order.couponCode}
+          />
         </section>
 
         <section aria-labelledby="order-info-title" className="order-box">

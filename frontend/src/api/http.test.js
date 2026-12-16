@@ -87,6 +87,17 @@ describe("request", () => {
     expect(error.status).toBe(0);
     expect(error.message).toMatch(/servidor/);
   });
+
+  it("uses the server's message when there is one", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(fakeResponse({ status: 409, body: {error: "Estoque insuficiente"}})),
+    );
+    const error = await request("/checkout", {method: "POST", body: {} }).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.message).toBe("Estoque insuficiente");
+    expect(error.status).toBe(409);
+  });
 });
 
 describe("whereEquals", () => {

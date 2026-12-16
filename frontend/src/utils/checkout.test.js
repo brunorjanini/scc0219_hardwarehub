@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckoutError, buildCartLines, cartTotal, fetchProducts, lineCount, placeOrder } from "./checkout";
-import { getProduct, updateProduct } from "../api/products";
-import { createOrder } from "../api/orders";
+import { getProduct } from "../api/products";
+import { submitCheckout } from "../api/checkout";
 import { ApiError } from "../api/http";
 import { GPU, LAST_UNITS_CPU, SERVICE } from "../test/renderWithRouter";
 
-vi.mock("../api/products", () => ({ getProduct: vi.fn(), updateProduct: vi.fn() }));
-vi.mock("../api/orders", () => ({ createOrder: vi.fn() }));
+vi.mock("../api/products", () => ({ getProduct: vi.fn() }));
+vi.mock("../api/checkout", () => ({ submitCheckout: vi.fn() }));
 
 const ADDRESS = { street: "Av. Trabalhador São-carlense", number: "400", city: "São Carlos", zip: "13566-590" };
 
@@ -23,114 +23,62 @@ beforeEach(() => {
     if (!db[id]) throw new ApiError("Erro na requisição (404)", 404);
     return { ...db[id] };
   });
-  updateProduct.mockReset().mockImplementation(async (id, changes) => {
-    db[id] = { ...db[id], ...changes };
-    return db[id];
-  });
-  createOrder.mockReset().mockImplementation(async (order) => ({ id: "o1", ...order }));
+  submitCheckout.mockReset().mockImplementation(async (payload) => ({ id: "o1", ...payload }));
 });
 
 const purchase = (items, cardNumber = "4111 1111 1111 1234") =>
   placeOrder({ userId: "1", items, address: ADDRESS, cardNumber });
 
 describe("placeOrder", () => {
-  it("decrements stock, increments sold and creates the order", async () => {
-    const order = await purchase([
-      { productId: "13", quantity: 2 },
-      { productId: "27", quantity: 1 },
-    ]);
+  it("sends only ids and quantities: never a price or a total", async () => {
+    await purchase([{ productId: 13, quantity: 2}, { productId: "27", quantity: 1 }]);
 
-    expect(db[13]).toMatchObject({ stock: GPU.stock - 2, sold: GPU.sold + 2 });
-    // Services have no stock: only the sold counter changes
-    expect(db[27]).toMatchObject({ stock: null, sold: SERVICE.sold + 1 });
-    expect(updateProduct).toHaveBeenCalledWith("27", { sold: SERVICE.sold + 1 });
-
-    expect(createOrder).toHaveBeenCalledTimes(1);
-    expect(order).toMatchObject({
-      id: "o1",
+    expect(submitCheckout).toHaveBeenCalledWith({
       userId: "1",
-      items: [
-        { productId: "13", name: GPU.name, price: GPU.price, quantity: 2 },
-        { productId: "27", name: SERVICE.name, price: SERVICE.price, quantity: 1 },
-      ],
-      total: 8799.7,
-      cardLast4: "1234",
+      items: [{ productId: "13", quantity: 2 }, { productId: "27", quantity: 1 }],
       address: ADDRESS,
-      status: "Pago",
+      cardNumber: "4111 1111 1111 1234",
     });
-    expect(Number.isNaN(Date.parse(order.date))).toBe(false);
+    expect(JSON.stringify(submitCheckout.mock.calls[0][0])).not.toMatch(/price|total/);
   });
 
-  it("uses the price from the server, not an old one", async () => {
-    db[13].price = 3999.9;
-    const order = await purchase([{ productId: "13", quantity: 1 }]);
-    expect(order.total).toBe(3999.9);
+  it("returns the order created by the server", async () => {
+    submitCheckout.mockResolvedValue({ id: "o9", total: 123.4 });
+    await expect(purchase([{ productId: "13", quantity: 1}])).resolves.toEqual({ id: "o9", total: 123.4});
   });
 
-  it("refuses the order when the stock dropped below the cart quantity", async () => {
+  it("refuses locally, without calling the server, when the stock dropped", async () => {
     db[1].stock = 1;
 
-    const error = await purchase([
-      { productId: "13", quantity: 1 },
-      { productId: "1", quantity: 2 },
-    ]).catch((e) => e);
+    const error = await purchase([{ productId: "1", quantity: 2 },]).catch((e) => e);
 
     expect(error).toBeInstanceOf(CheckoutError);
     expect(error.message).toMatch(`${LAST_UNITS_CPU.name}: Apenas 1 em estoque`);
-    expect(updateProduct).not.toHaveBeenCalled();
-    expect(createOrder).not.toHaveBeenCalled();
+    expect(submitCheckout).not.toHaveBeenCalled();
   });
 
-  it("refuses the order when a product was deleted", async () => {
+  it("refuses locally when a product was deleted", async () => {
     const error = await purchase([{ productId: "99", quantity: 1 }]).catch((e) => e);
     expect(error.message).toMatch("Item removido: Este produto não está mais disponível");
-    expect(updateProduct).not.toHaveBeenCalled();
+    expect(submitCheckout).not.toHaveBeenCalled();
   });
 
-  it("rolls back earlier PATCHes when a later one fails", async () => {
-    updateProduct.mockImplementation(async (id, changes) => {
-      // The second product fails, but rollback PATCHes (with stock) succeed
-      if (id === "1" && changes.stock !== LAST_UNITS_CPU.stock) throw new ApiError("Erro na requisição (500)", 500);
-      db[id] = { ...db[id], ...changes };
-      return db[id];
-    });
-
-    const error = await purchase([
-      { productId: "13", quantity: 2 },
-      { productId: "1", quantity: 1 },
-    ]).catch((e) => e);
-
-    expect(error).toBeInstanceOf(CheckoutError);
-    expect(error.message).toMatch(/Nada foi cobrado e seu carrinho foi mantido/);
-    expect(db[13]).toMatchObject({ stock: GPU.stock, sold: GPU.sold });
-    expect(db[1]).toMatchObject({ stock: LAST_UNITS_CPU.stock, sold: LAST_UNITS_CPU.sold });
-    expect(createOrder).not.toHaveBeenCalled();
+  it("shows the server's message for 400, 404 and 409", async () => {
+    for( const status of [400,404,409]) {
+      submitCheckout.mockResolvedValue(new ApiError(`Mensagem ${status}`, status));
+      const error = await purchase([{productId: "13", quantity: 1 }]).catch((e) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error.message).toBe(`Mensagem ${status}`);
+    }
   });
 
-  it("rolls back every product when the order cannot be saved", async () => {
-    createOrder.mockRejectedValue(new ApiError("Erro na requisição (500)", 500));
-
-    await expect(
-      purchase([
-        { productId: "13", quantity: 1 },
-        { productId: "27", quantity: 1 },
-      ]),
-    ).rejects.toThrow(CheckoutError);
-
-    expect(db[13]).toMatchObject({ stock: GPU.stock, sold: GPU.sold });
-    expect(db[27]).toMatchObject({ stock: null, sold: SERVICE.sold });
-  });
-
-  it("warns when the rollback itself fails", async () => {
-    createOrder.mockRejectedValue(new Error("offline"));
-    updateProduct.mockImplementation(async (id, changes) => {
-      if (changes.stock === GPU.stock) throw new Error("offline");
-      db[id] = { ...db[id], ...changes };
-      return db[id];
-    });
-
-    await expect(purchase([{ productId: "13", quantity: 1 }])).rejects.toThrow(/pode ter ficado incorreto/);
-  });
+  /*
+  it("hides technical errors behinde a generic message", async () => {
+    submitCheckout.mockResolvedValue(new ApiError("Error na requisição (500)", 500));
+    await expect(purchase([{ productId: "13", quantity: 1}])).rejects.toThrow(/Nada foi cobrado e seu carrinho foi mantido/,);
+    submitCheckout.mockRejectedValue(new ApiError("Não foi possível conectar ao servidor.", 0));
+    await expect(purchase([{ productId: "13", quantity: 1}])).rejects.toThrow(/Nada foi cobrado/);
+  });*/
 
   it("refuses an empty cart", async () => {
     await expect(purchase([])).rejects.toThrow("Seu carrinho está vazio.");

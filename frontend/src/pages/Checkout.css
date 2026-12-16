@@ -98,3 +98,11 @@
     order: -1;
   }
 }
+
+/* Cupom (fica no resumo, fora do formulário de pagamento) */
+.coupon-box { display: flex; flex-direction: column; gap: 0.5rem; }
+.coupon-row { display: flex; align-items: flex-end; gap: 0.5rem; }
+.coupon-applied { display: flex; align-items: flex-start; gap: 0.4rem; font-size: 0.85rem;  font-weight: 600; color: rgb(21, 128, 61); }
+.coupon-applied svg { flex-shrink: 0; width: 1.1rem; height: 1.1rem; }
+.coupon-message { min-height: 1rem; font-size: 0.8rem; font-weight: 600; }
+.coupon-message.error { color: rgb(185, 28, 28); }

@@ -52,10 +52,13 @@ export async function request(path, { method = "GET", body, params } = {}) {
   }
 
   if (!response.ok) {
-    throw new ApiError(
-      `Erro na requisição (${response.status})`,
-      response.status,
-    );
+    let message = "";
+    try {
+      message = JSON.parse(await response.text())?.error ?? "";
+    } catch {
+      //something so that it's not a error
+    }
+    throw new ApiError(message || `Error in request (${response.status})`, response.status);
   }
 
   // DELETE and some PATCH responses may have an empty body

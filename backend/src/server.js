@@ -30,6 +30,9 @@ app.use("/checkout", checkout);
 const protectDefaultAdmin = (user) =>
   user.username === "admin" ? "The default admin account cannot be deleted" : null;
 
+app.use("/checkout", checkout);
+app.use("/coupons/validate", require("./routes/couponValidate")); // antes do CRUD de /coupons
+
 // One CRUD router per model, mounted at /<resource>.
 for (const [name, Model] of Object.entries(models)) {
   const options = {

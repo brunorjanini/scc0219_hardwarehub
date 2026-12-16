@@ -18,6 +18,7 @@ vi.mock("../api/products", async (importOriginal) => ({
   deleteProduct: vi.fn(),
 }));
 vi.mock("../api/carts", () => ({ getCartByUser: vi.fn(), createCart: vi.fn(), saveCartItems: vi.fn() }));
+vi.mock("../api/coupons", () => ({ validateCoupon: vi.fn() }));
 
 function renderBuilder(products = seed.products) {
   installProductStore(products);

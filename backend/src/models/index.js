@@ -101,6 +101,9 @@ const orderSchema = makeSchema({
   userId: { type: String, index: true },
   items: [orderItemSchema],
   total: { type: Number, required: true },
+  subtotal: Number, // before the coupon
+  discount: { type: Number, default: 0 },
+  couponCode: String, // text, not an id: orders must survive the coupon's deletion
   date: { type: Date, default: Date.now },
   cardLast4: String,
   address,
@@ -116,10 +119,25 @@ const buildSchema = makeSchema({
   createdAt: { type: Date, default: Date.now },
 });
 
+/** Discount coupons. Empty `productIds` and `categories` mean "valid for the whole cart". */
+const couponSchema = makeSchema({
+  code: { type: String, required: true, unique: true, uppercase: true, trim: true },
+  type: { type: String, enum: ["percent", "fixed"], required: true },
+  value: { type: Number, required: true, min: 0 },
+  minSubtotal: { type: Number, default: 0, min: 0 }, // counted over eligible items only
+  maxUses: { type: Number, default: null, min: 1 }, // null = unlimited
+  used: { type: Number, default: 0, min: 0 },
+  expiresAt: { type: Date, default: null },
+  active: { type: Boolean, default: true },
+  productIds: { type: [String], default: [] }, // plural: never name it `productId`
+  categories: { type: [String], default: [] },
+});
+
 module.exports = {
   users: model("User", userSchema),
   products: model("Product", productSchema),
   carts: model("Cart", cartSchema),
   orders: model("Order", orderSchema),
   builds: model("Build", buildSchema),
+  coupons: model("Coupon", couponSchema),
 };
